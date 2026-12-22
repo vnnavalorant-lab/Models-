@@ -11,6 +11,10 @@ Aperte **I** (configuravel em Controles). A direita fica a lista de itens, a esq
 "Pegar" (precisa de cheats/OP), e no meio a previa com o gizmo e o seu braco segurando o item (terceira
 pessoa, mao direita). "Salvar" grava em `itens_dinamicos/ajustes.json`; fechar sem salvar desfaz.
 Roda do mouse sobre um valor faz ajuste fino.
+No topo da previa escolha 3a pessoa, 1a pessoa, Inventario ou Chao; as tres ultimas seguem a 3a
+ate voce ajusta-las. "Copiar" e "Colar" levam os ajustes de um item para outro. Arraste arquivos
+.bbmodel ou .png para a janela com o painel aberto para importar (nao substitui arquivos existentes).
+Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz.
 
 ## Usar
 Instale tambem o **Fabric API** (1.21.11) na pasta `mods`.

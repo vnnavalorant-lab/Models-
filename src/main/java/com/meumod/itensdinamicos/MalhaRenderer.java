@@ -24,7 +24,7 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /** Desenha a malha gerada pelo Conversor, sem as restricoes dos modelos de item do jogo. */
-public final class MalhaRenderer implements SpecialModelRenderer<Ajustes.Ajuste> {
+public final class MalhaRenderer implements SpecialModelRenderer<Ajustes.Conjunto> {
     /** Por textura: lista de quads com 4 vertices de (x, y, z, u, v). */
     private final Map<Identifier, List<float[]>> partes;
 
@@ -41,8 +41,8 @@ public final class MalhaRenderer implements SpecialModelRenderer<Ajustes.Ajuste>
 
     /** O valor faz parte da chave do cache de icones, entao mudancas aparecem na hora. */
     @Override
-    public Ajustes.Ajuste extractArgument(ItemStack pilha) {
-        return Ajustes.obter(nome);
+    public Ajustes.Conjunto extractArgument(ItemStack pilha) {
+        return Ajustes.conjunto(nome);
     }
 
     public static Quaternionf rotacao(Ajustes.Ajuste a) {
@@ -57,9 +57,13 @@ public final class MalhaRenderer implements SpecialModelRenderer<Ajustes.Ajuste>
     }
 
     @Override
-    public void submit(Ajustes.Ajuste a, ItemDisplayContext contexto, PoseStack pose, SubmitNodeCollector coletor,
+    public void submit(Ajustes.Conjunto c, ItemDisplayContext contexto, PoseStack pose, SubmitNodeCollector coletor,
                        int luz, int overlay, boolean brilho, int contorno) {
-        if (a == null) a = Ajustes.PADRAO;
+        Ajustes.Ajuste a = c == null ? Ajustes.PADRAO
+                : contexto.firstPerson() ? c.primeira()
+                : contexto == ItemDisplayContext.GUI ? c.inventario()
+                : contexto == ItemDisplayContext.GROUND ? c.chao()
+                : c.terceira();
         pose.pushPose();
         pose.translate(0.5F + a.px() / 16, 0.5F + a.py() / 16, 0.5F + a.pz() / 16);
         pose.mulPose(rotacao(a));
@@ -86,9 +90,12 @@ public final class MalhaRenderer implements SpecialModelRenderer<Ajustes.Ajuste>
 
     @Override
     public void getExtents(Consumer<Vector3fc> saida) {
-        for (List<float[]> quads : partes.values())
-            for (float[] q : quads)
-                for (int i = 0; i < 20; i += 5) saida.accept(aplicar(Ajustes.obter(nome), q[i], q[i + 1], q[i + 2]));
+        for (int situacao = 0; situacao < 4; situacao++) {
+            Ajustes.Ajuste a = Ajustes.obter(nome, situacao);
+            for (List<float[]> quads : partes.values())
+                for (float[] q : quads)
+                    for (int i = 0; i < 20; i += 5) saida.accept(aplicar(a, q[i], q[i + 1], q[i + 2]));
+        }
     }
 
     public static MalhaRenderer carregar(String nome) {

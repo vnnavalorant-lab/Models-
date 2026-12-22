@@ -14,6 +14,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.state.pip.PictureInPictureRenderState;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -23,8 +24,11 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 /** Painel: propriedades a esquerda, previa com a mao e gizmo no meio, lista de itens a direita. */
@@ -45,7 +49,13 @@ public final class PainelScreen extends Screen {
     private final List<Area> areas = new ArrayList<>();
     /** Valores de antes das mudancas ainda nao salvas, por item. */
     private final Map<String, Ajuste> originais = new HashMap<>();
-    private record Passo(String nome, Ajuste ajuste) {}
+    /** Valores de antes de uma mudanca; null significa "segue a terceira pessoa". */
+    private record Passo(String nome, int situacao, Map<String, Ajuste> antes) {}
+
+    private static final String[] SITUACOES = {"3ª pessoa", "1ª pessoa", "Inventário", "Chão"};
+    /** Ajustes copiados; continua valendo depois de fechar o painel. */
+    private static Ajustes.Conjunto copiado;
+    private int situacao = Ajustes.TERCEIRA;
 
     private final Deque<Passo> desfeitos = new ArrayDeque<>(), refeitos = new ArrayDeque<>();
     /** Um arrasto inteiro conta como um unico passo no desfazer. */
@@ -119,7 +129,7 @@ public final class PainelScreen extends Screen {
 
     private void escolher(String novo) {
         nome = novo;
-        ajuste = Ajustes.obter(novo);
+        ajuste = Ajustes.obter(novo, situacao);
         boolean modelo3d = Conversor.listar(ItensDinamicos.pasta()).containsKey(novo)
                 && Conversor.listar(ItensDinamicos.pasta()).get(novo).toString().toLowerCase(Locale.ROOT)
                 .endsWith(".bbmodel");
@@ -139,19 +149,24 @@ public final class PainelScreen extends Screen {
         return new Matrix4f().scale(-1, -1, 1).rotateX((float) -Math.PI / 10);
     }
 
-    /** Mesma sequencia de transformacoes que o jogo usa para desenhar o item na mao. */
+    /** Mesma sequencia de transformacoes que o jogo usa, conforme a situacao. */
     private void calcularMao() {
         mao = new Matrix4f();
         escalaMao = 1;
         if (!temPrevia()) return;
-        // Padrao de "minecraft:block/block"; a aba Display do modelo tem prioridade.
-        float[] giro = {75, 45, 0}, mover = {0, 2.5F, 0}, escala = {0.375F, 0.375F, 0.375F};
+        // Padroes de "minecraft:block/block"; a aba Display do modelo tem prioridade.
+        String[] chaves = {"thirdperson_righthand", "firstperson_righthand", "gui", "ground"};
+        float[][] giros = {{75, 45, 0}, {0, 45, 0}, {30, 225, 0}, {0, 0, 0}};
+        float[][] movimentos = {{0, 2.5F, 0}, {0, 0, 0}, {0, 0, 0}, {0, 3, 0}};
+        float[] tamanhos = {0.375F, 0.4F, 0.625F, 0.25F};
+        float[] giro = giros[situacao], mover = movimentos[situacao];
+        float[] escala = {tamanhos[situacao], tamanhos[situacao], tamanhos[situacao]};
         try {
             JsonObject modelo = JsonParser.parseString(Files.readString(FabricLoader.getInstance().getGameDir()
                     .resolve("itens_dinamicos_gerado/assets/" + ItensDinamicos.ID + "/models/item/" + nome
                             + ".json"))).getAsJsonObject();
-            if (modelo.has("display") && modelo.getAsJsonObject("display").has("thirdperson_righthand")) {
-                JsonObject t = modelo.getAsJsonObject("display").getAsJsonObject("thirdperson_righthand");
+            if (modelo.has("display") && modelo.getAsJsonObject("display").has(chaves[situacao])) {
+                JsonObject t = modelo.getAsJsonObject("display").getAsJsonObject(chaves[situacao]);
                 giro = vetor(t, "rotation", 0);
                 mover = vetor(t, "translation", 0);
                 escala = vetor(t, "scale", 1);
@@ -159,15 +174,23 @@ public final class PainelScreen extends Screen {
         } catch (Exception e) {
             LogUtils.getLogger().warn("Sem aba Display para {}", nome, e);
         }
-        mao = braco()
-                .rotateX((float) -Math.PI / 2).rotateY((float) Math.PI)
-                .translate(1 / 16F, 2 / 16F, -10 / 16F)
-                .translate(mover[0] / 16, mover[1] / 16, mover[2] / 16)
+        if (situacao == Ajustes.TERCEIRA)
+            mao = braco().rotateX((float) -Math.PI / 2).rotateY((float) Math.PI)
+                    .translate(1 / 16F, 2 / 16F, -10 / 16F);
+        mao.translate(mover[0] / 16, mover[1] / 16, mover[2] / 16)
                 .rotateXYZ((float) Math.toRadians(giro[0]), (float) Math.toRadians(giro[1]),
                         (float) Math.toRadians(giro[2]))
                 .scale(escala[0], escala[1], escala[2])
                 .translate(-0.5F, -0.5F, -0.5F);
         escalaMao = Math.max(0.01F, (Math.abs(escala[0]) + Math.abs(escala[1]) + Math.abs(escala[2])) / 3);
+    }
+
+    private void verSituacao(int nova) {
+        situacao = nova;
+        giroCamera = nova == Ajustes.TERCEIRA ? 225 : 0;
+        inclinacao = nova == Ajustes.TERCEIRA ? 15 : nova == Ajustes.CHAO ? 20 : 0;
+        zoom = nova == Ajustes.TERCEIRA ? 130 : 160;
+        if (nome != null) escolher(nome);
     }
 
     private static float[] vetor(JsonObject o, String chave, float padrao) {
@@ -216,28 +239,116 @@ public final class PainelScreen extends Screen {
 
     // ---- ajustes ----
 
+    private String chave() {
+        return Ajustes.chave(nome, situacao);
+    }
+
+    private static Map<String, Ajuste> fotografar(Iterable<String> chaves) {
+        Map<String, Ajuste> foto = new HashMap<>();
+        for (String c : chaves) foto.put(c, Ajustes.proprio(c));
+        return foto;
+    }
+
+    /** Guarda o que estava salvo antes, para "Fechar sem salvar" poder voltar. */
+    private void lembrar(String c) {
+        if (!originais.containsKey(c)) originais.put(c, Ajustes.proprio(c));
+    }
+
+    private void registrar(Iterable<String> chaves) {
+        desfeitos.push(new Passo(nome, situacao, fotografar(chaves)));
+        refeitos.clear();
+    }
+
     private void mudar(Ajuste novo) {
         if (nome == null) return;
-        originais.putIfAbsent(nome, Ajustes.obter(nome));
+        lembrar(chave());
         if (!gesto) {
-            desfeitos.push(new Passo(nome, Ajustes.obter(nome)));
-            refeitos.clear();
+            registrar(List.of(chave()));
             gesto = true;
         }
         ajuste = novo;
         aviso = "";
-        Ajustes.definir(nome, novo);
+        Ajustes.definir(chave(), novo);
         preencher();
     }
 
-    /** Volta (ou refaz) um passo, trocando de item se for preciso. */
+    /** Na terceira pessoa volta ao original; nas outras volta a seguir a terceira. */
+    private void resetar() {
+        if (nome == null) return;
+        lembrar(chave());
+        registrar(List.of(chave()));
+        Ajustes.definir(chave(), situacao == Ajustes.TERCEIRA ? Ajustes.PADRAO : null);
+        escolher(nome);
+    }
+
+    private void copiar() {
+        if (nome == null) return;
+        copiado = Ajustes.conjunto(nome);
+        aviso = "Ajustes de " + nome.replace('_', ' ') + " copiados";
+    }
+
+    /** Cola as quatro situacoes de uma vez no item escolhido. */
+    private void colar() {
+        if (nome == null || copiado == null) return;
+        Ajuste[] novos = {copiado.terceira(), copiado.primeira(), copiado.inventario(), copiado.chao()};
+        List<String> chaves = new ArrayList<>();
+        for (int i = 0; i < 4; i++) chaves.add(Ajustes.chave(nome, i));
+        chaves.forEach(this::lembrar);
+        registrar(chaves);
+        for (int i = 0; i < 4; i++) Ajustes.definir(chaves.get(i), novos[i]);
+        escolher(nome);
+        aviso = "Colado! Clique em Salvar";
+    }
+
+    /** Volta (ou refaz) um passo, trocando de item e de situacao se for preciso. */
     private void historico(Deque<Passo> de, Deque<Passo> para) {
         Passo p = de.poll();
         if (p == null) return;
-        para.push(new Passo(p.nome(), Ajustes.obter(p.nome())));
-        originais.putIfAbsent(p.nome(), Ajustes.obter(p.nome()));
-        Ajustes.definir(p.nome(), p.ajuste());
-        escolher(p.nome());
+        para.push(new Passo(p.nome(), p.situacao(), fotografar(p.antes().keySet())));
+        p.antes().forEach((c, a) -> {
+            lembrar(c);
+            Ajustes.definir(c, a);
+        });
+        nome = p.nome();
+        verSituacao(p.situacao());
+    }
+
+    /** Arquivos .bbmodel e .png soltos na janela entram na pasta de itens. */
+    @Override
+    public void onFilesDrop(List<Path> arquivos) {
+        int copiados = 0, existentes = 0, falhas = 0;
+        String ultimo = null;
+        for (Path origem : arquivos) {
+            String arquivo = origem.getFileName().toString();
+            String baixo = arquivo.toLowerCase(Locale.ROOT);
+            if (!baixo.endsWith(".bbmodel") && !baixo.endsWith(".png")) continue;
+            try {
+                // Sem REPLACE_EXISTING: um arquivo que ja esta na pasta nunca e apagado.
+                Files.copy(origem, ItensDinamicos.pasta().resolve(arquivo));
+                ultimo = baixo.substring(0, baixo.lastIndexOf('.')).replaceAll("[^a-z0-9_]", "_");
+                copiados++;
+            } catch (FileAlreadyExistsException e) {
+                existentes++;
+            } catch (Exception e) {
+                LogUtils.getLogger().error("Falha ao importar {}", origem, e);
+                falhas++;
+            }
+        }
+        String resultado = copiados + existentes + falhas == 0 ? "Solte arquivos .bbmodel ou .png"
+                : copiados + " importado(s)" + (existentes > 0 ? ", " + existentes + " já existia(m)" : "")
+                + (falhas > 0 ? ", " + falhas + " com erro" : "");
+        aviso = resultado;
+        if (copiados == 0) return;
+        // Recarregar rele o ajustes.json: guarda o que ainda nao foi salvo para reaplicar.
+        Map<String, Ajuste> pendentes = fotografar(originais.keySet());
+        String novo = ultimo;
+        minecraft.reloadResourcePacks().thenRun(() -> minecraft.execute(() -> {
+            pendentes.forEach(Ajustes::definir);
+            busca.setValue("");
+            listar();
+            escolher(novo);
+            aviso = resultado;
+        }));
     }
 
     private static float[] valores(Ajuste a) {
@@ -290,7 +401,7 @@ public final class PainelScreen extends Screen {
     @Override
     public void removed() {
         desfazer();
-        if (nome != null) ajuste = Ajustes.obter(nome);
+        if (nome != null) ajuste = Ajustes.obter(nome, situacao);
     }
 
     private void recarregar() {
@@ -321,7 +432,8 @@ public final class PainelScreen extends Screen {
     }
 
     private Vector3f centroDaVista() {
-        return mao.transformPosition(new Vector3f(0.5F, 0.5F, 0.5F));
+        // Fora da mao, o centro e o do espaco do jogo (o meio do slot, no inventario).
+        return situacao != Ajustes.TERCEIRA && temPrevia() ? new Vector3f() : mao.transformPosition(new Vector3f(0.5F, 0.5F, 0.5F));
     }
 
     /** Ponto no espaco do jogador para {x, y} na tela e profundidade. */
@@ -389,8 +501,16 @@ public final class PainelScreen extends Screen {
             }
             saida.put(textura, lista);
         });
-        if (!malha.partes().isEmpty()) desenharBraco(saida, cx, cy);
+        if (situacao == Ajustes.TERCEIRA && !malha.partes().isEmpty()) desenharBraco(saida, cx, cy);
         return saida;
+    }
+
+    /** Contorno do espaco de um slot do inventario. */
+    private void desenharSlot(GuiGraphics g) {
+        float m = 0.5F;
+        float[][] c = {projetado(new Vector3f(-m, -m, 0)), projetado(new Vector3f(m, -m, 0)),
+                projetado(new Vector3f(m, m, 0)), projetado(new Vector3f(-m, m, 0))};
+        for (int i = 0; i < 4; i++) linha(g, c[i], c[(i + 1) % 4], 0xFFFFFFFF);
     }
 
     /** Contorno azul em volta do modelo, ja com os ajustes. */
@@ -569,6 +689,11 @@ public final class PainelScreen extends Screen {
         barra(g, 6, 56, 144, esq - 64);
 
         int meio = (esq - 16) / 2;
+        if (temPrevia()) {
+            titulo(g, "Entre itens", 162);
+            botao(g, mx, my, 6, 176, meio, "Copiar", false, this::copiar);
+            botao(g, mx, my, 10 + meio, 176, meio, "Colar", false, this::colar);
+        }
         botao(g, mx, my, 6, y1 - 17, meio, "Recarregar", false, this::recarregar);
         botao(g, mx, my, 10 + meio, y1 - 17, meio, "Pasta", false,
                 () -> Util.getPlatform().openPath(ItensDinamicos.pasta()));
@@ -610,7 +735,7 @@ public final class PainelScreen extends Screen {
             botao(g, mx, my, 164, y1 + 5, 16, "↶", false, () -> historico(desfeitos, refeitos));
             botao(g, mx, my, 182, y1 + 5, 16, "↷", false, () -> historico(refeitos, desfeitos));
         }
-        botao(g, mx, my, width - 156, y1 + 5, 50, "Resetar", false, () -> mudar(Ajustes.PADRAO));
+        botao(g, mx, my, width - 156, y1 + 5, 50, "Resetar", false, this::resetar);
         botao(g, mx, my, width - 104, y1 + 5, 50, "Salvar", !originais.isEmpty(), this::salvar);
         botao(g, mx, my, width - 52, y1 + 5, 48, "Fechar", false, this::onClose);
     }
@@ -629,6 +754,7 @@ public final class PainelScreen extends Screen {
                     PictureInPictureRenderState.getBounds(x0, y0, x1, y1, area)));
             g.nextStratum();
             g.enableScissor(x0, y0, x1, y1);
+            if (situacao == Ajustes.INVENTARIO) desenharSlot(g);
             desenharSelecao(g);
             desenharGizmo(g, mouseX, mouseY);
             g.disableScissor();
@@ -636,8 +762,37 @@ public final class PainelScreen extends Screen {
             g.drawCenteredString(font, nome == null ? "Coloque arquivos na pasta" : "Sem prévia 3D (só .bbmodel)",
                     (x0 + x1) / 2, (y0 + y1) / 2, TEXTO);
         }
+        if (temPrevia()) {
+            int largura = Math.min(64, (x1 - x0 - 8) / 4);
+            for (int i = 0; i < 4; i++) {
+                int n = i;
+                botao(g, mouseX, mouseY, x0 + 4 + i * largura, 4, largura - 2, SITUACOES[i], situacao == i,
+                        () -> verSituacao(n));
+            }
+            if (situacao != Ajustes.TERCEIRA && Ajustes.proprio(chave()) == null)
+                g.drawCenteredString(font, "Seguindo a 3ª pessoa", (x0 + x1) / 2, 22, TEXTO);
+        }
         if (!aviso.isEmpty()) g.drawCenteredString(font, aviso, (x0 + x1) / 2, y1 - 12, 0xFF30E0E0);
         super.render(g, mouseX, mouseY, parcial);
+    }
+
+    // ---- teclado ----
+
+    /** Ctrl+Z desfaz; Ctrl+Y ou Ctrl+Shift+Z refaz (Cmd no Mac). */
+    @Override
+    public boolean keyPressed(KeyEvent e) {
+        boolean ctrl = (e.modifiers() & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) != 0;
+        if (ctrl && (e.key() == GLFW.GLFW_KEY_Z || e.key() == GLFW.GLFW_KEY_Y)) {
+            boolean refazer = e.key() == GLFW.GLFW_KEY_Y || (e.modifiers() & GLFW.GLFW_MOD_SHIFT) != 0;
+            // Tira o cursor da caixa de texto para ela mostrar o valor restaurado.
+            setFocused(null);
+            gesto = false;
+            arrasto = -1;
+            if (refazer) historico(refeitos, desfeitos);
+            else historico(desfeitos, refeitos);
+            return true;
+        }
+        return super.keyPressed(e);
     }
 
     // ---- mouse ----
