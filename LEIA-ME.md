@@ -6,6 +6,12 @@
 3. Abra a aba **Actions**, espere "Compilar mod" terminar e baixe **mod-jar**.
 4. Coloque o `.jar` de dentro na pasta `mods`.
 
+## Painel
+Aperte **I** (configuravel em Controles) para abrir o painel. Precisa de cheats/OP para pegar itens.
+
+No painel, clique com o botao direito em um item .bbmodel (ou mude o botao de baixo para AJUSTAR)
+para mover, girar ou redimensionar com o gizmo. "Salvar" grava em `itens_dinamicos/ajustes.json`.
+
 ## Usar
 Instale tambem o **Fabric API** (1.21.11) na pasta `mods`.
 1. Abra o jogo uma vez: surge a pasta `itens_dinamicos` dentro de `.minecraft`.

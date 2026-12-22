@@ -1,5 +1,6 @@
 package com.meumod.itensdinamicos.mixin;
 
+import com.meumod.itensdinamicos.Ajustes;
 import com.meumod.itensdinamicos.Conversor;
 import com.meumod.itensdinamicos.ItensDinamicos;
 import com.mojang.logging.LogUtils;
@@ -41,6 +42,7 @@ public abstract class PacoteMixin {
         novas.add(consumer -> {
             Path gerado = FabricLoader.getInstance().getGameDir().resolve("itens_dinamicos_gerado");
             try {
+                Ajustes.carregar(ItensDinamicos.pasta());
                 for (String aviso : Conversor.gerar(ItensDinamicos.pasta(), gerado))
                     LogUtils.getLogger().warn(aviso);
             } catch (Exception e) {

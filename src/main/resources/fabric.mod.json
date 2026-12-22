@@ -5,7 +5,10 @@
   "name": "Itens Dinamicos",
   "description": "Adicione itens PNG e modelos do Blockbench sem recompilar o mod.",
   "environment": "*",
-  "entrypoints": { "main": ["com.meumod.itensdinamicos.ItensDinamicos"] },
+  "entrypoints": {
+    "main": ["com.meumod.itensdinamicos.ItensDinamicos"],
+    "client": ["com.meumod.itensdinamicos.client.ItensDinamicosClient"]
+  },
   "mixins": ["itensdinamicos.mixins.json"],
   "depends": {
     "fabricloader": ">=0.18.0",

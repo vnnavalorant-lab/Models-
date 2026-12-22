@@ -9,10 +9,11 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Quaternionf;
 import net.fabricmc.loader.api.FabricLoader;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -23,17 +24,47 @@ import java.util.*;
 import java.util.function.Consumer;
 
 /** Desenha a malha gerada pelo Conversor, sem as restricoes dos modelos de item do jogo. */
-public final class MalhaRenderer implements NoDataSpecialModelRenderer {
+public final class MalhaRenderer implements SpecialModelRenderer<Ajustes.Ajuste> {
     /** Por textura: lista de quads com 4 vertices de (x, y, z, u, v). */
     private final Map<Identifier, List<float[]>> partes;
 
-    private MalhaRenderer(Map<Identifier, List<float[]>> partes) {
+    private final String nome;
+
+    private MalhaRenderer(String nome, Map<Identifier, List<float[]>> partes) {
+        this.nome = nome;
         this.partes = partes;
     }
 
+    public Map<Identifier, List<float[]>> partes() {
+        return partes;
+    }
+
+    /** O valor faz parte da chave do cache de icones, entao mudancas aparecem na hora. */
     @Override
-    public void submit(ItemDisplayContext contexto, PoseStack pose, SubmitNodeCollector coletor,
+    public Ajustes.Ajuste extractArgument(ItemStack pilha) {
+        return Ajustes.obter(nome);
+    }
+
+    public static Quaternionf rotacao(Ajustes.Ajuste a) {
+        return new Quaternionf().rotationZYX((float) Math.toRadians(a.rz()),
+                (float) Math.toRadians(a.ry()), (float) Math.toRadians(a.rx()));
+    }
+
+    /** Escala e gira em torno do centro do bloco e depois move. */
+    public static Vector3f aplicar(Ajustes.Ajuste a, float x, float y, float z) {
+        return rotacao(a).transform(new Vector3f(x - 0.5F, y - 0.5F, z - 0.5F).mul(a.escala()))
+                .add(0.5F + a.px() / 16, 0.5F + a.py() / 16, 0.5F + a.pz() / 16);
+    }
+
+    @Override
+    public void submit(Ajustes.Ajuste a, ItemDisplayContext contexto, PoseStack pose, SubmitNodeCollector coletor,
                        int luz, int overlay, boolean brilho, int contorno) {
+        if (a == null) a = Ajustes.PADRAO;
+        pose.pushPose();
+        pose.translate(0.5F + a.px() / 16, 0.5F + a.py() / 16, 0.5F + a.pz() / 16);
+        pose.mulPose(rotacao(a));
+        pose.scale(a.escala(), a.escala(), a.escala());
+        pose.translate(-0.5F, -0.5F, -0.5F);
         partes.forEach((textura, quads) -> coletor.submitCustomGeometry(pose,
                 RenderTypes.entityCutoutNoCull(textura), (p, saida) -> {
                     for (float[] q : quads) {
@@ -50,16 +81,17 @@ public final class MalhaRenderer implements NoDataSpecialModelRenderer {
                         }
                     }
                 }));
+        pose.popPose();
     }
 
     @Override
     public void getExtents(Consumer<Vector3fc> saida) {
         for (List<float[]> quads : partes.values())
             for (float[] q : quads)
-                for (int i = 0; i < 20; i += 5) saida.accept(new Vector3f(q[i], q[i + 1], q[i + 2]));
+                for (int i = 0; i < 20; i += 5) saida.accept(aplicar(Ajustes.obter(nome), q[i], q[i + 1], q[i + 2]));
     }
 
-    private static MalhaRenderer carregar(String nome) {
+    public static MalhaRenderer carregar(String nome) {
         Map<Identifier, List<float[]>> partes = new LinkedHashMap<>();
         Path arquivo = FabricLoader.getInstance().getGameDir()
                 .resolve("itens_dinamicos_gerado/assets/" + ItensDinamicos.ID + "/malhas/" + nome + ".json");
@@ -76,7 +108,7 @@ public final class MalhaRenderer implements NoDataSpecialModelRenderer {
         } catch (Exception e) {
             LogUtils.getLogger().error("Falha ao carregar a malha {}", nome, e);
         }
-        return new MalhaRenderer(partes);
+        return new MalhaRenderer(nome, partes);
     }
 
     public record Unbaked(String nome) implements SpecialModelRenderer.Unbaked {
