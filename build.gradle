@@ -1,34 +1,24 @@
 plugins {
-    id 'java'
-    id 'net.minecraftforge.gradle' version '[7.0.3,8)'
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
-version = '1.0.0'
+version = project.mod_version
 group = 'com.meumod'
 
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-
-minecraft {
-    mappings channel: 'official', version: '1.21.11'
-    runs {
-        configureEach { workingDir = layout.projectDirectory.dir('run') }
-        register('client')
-    }
-}
-
-repositories {
-    minecraft.mavenizer(it)
-    maven fg.forgeMaven
-    maven fg.minecraftLibsMaven
-    mavenCentral()
-}
-
 dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:1.21.11-61.1.0')
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+processResources {
+    def v = project.version
+    inputs.property 'version', v
+    filesMatching('fabric.mod.json') { expand 'version': v }
+}
 
-tasks.named('jar') {
-    manifest { attributes('MixinConfigs': 'itensdinamicos.mixins.json') }
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
 }

@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Registra o tipo "itensdinamicos:malha". */
-@Mixin(value = SpecialModelRenderers.class, remap = false)
+@Mixin(value = SpecialModelRenderers.class)
 public abstract class RegistrarMalhaMixin {
     @Shadow @Final
     private static ExtraCodecs.LateBoundIdMapper<Identifier, MapCodec<? extends SpecialModelRenderer.Unbaked>> ID_MAPPER;
 
-    @Inject(method = "bootstrap", at = @At("TAIL"), remap = false)
+    @Inject(method = "bootstrap", at = @At("TAIL"))
     private static void itensdinamicos$registrar(CallbackInfo ci) {
         ID_MAPPER.put(Identifier.fromNamespaceAndPath(ItensDinamicos.ID, "malha"), MalhaRenderer.Unbaked.CODEC);
     }

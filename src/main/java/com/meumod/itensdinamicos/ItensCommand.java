@@ -1,5 +1,6 @@
 package com.meumod.itensdinamicos;
 
+import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
@@ -10,13 +11,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.RegisterCommandsEvent;
 
 import java.util.Map;
 
 final class ItensCommand {
-    static void register(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("itens")
+    static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("itens")
                 .then(Commands.literal("listar").executes(ctx -> listar(ctx.getSource())))
                 .then(Commands.literal("pegar")
                         .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
@@ -42,7 +42,7 @@ final class ItensCommand {
             return 0;
         }
         ServerPlayer player = source.getPlayerOrException();
-        ItemStack stack = new ItemStack(ItensDinamicos.ITEM.get());
+        ItemStack stack = new ItemStack(ItensDinamicos.ITEM);
         stack.set(DataComponents.ITEM_MODEL, Identifier.fromNamespaceAndPath(ItensDinamicos.ID, nome));
         stack.set(DataComponents.ITEM_NAME, Component.literal(nome.replace('_', ' ')));
         if (!player.getInventory().add(stack)) player.drop(stack, false);

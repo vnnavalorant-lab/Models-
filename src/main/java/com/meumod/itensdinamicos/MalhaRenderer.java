@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.renderer.special.SpecialModelRenderer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraftforge.fml.loading.FMLPaths;
+import net.fabricmc.loader.api.FabricLoader;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
@@ -61,7 +61,7 @@ public final class MalhaRenderer implements NoDataSpecialModelRenderer {
 
     private static MalhaRenderer carregar(String nome) {
         Map<Identifier, List<float[]>> partes = new LinkedHashMap<>();
-        Path arquivo = FMLPaths.GAMEDIR.get()
+        Path arquivo = FabricLoader.getInstance().getGameDir()
                 .resolve("itens_dinamicos_gerado/assets/" + ItensDinamicos.ID + "/malhas/" + nome + ".json");
         try {
             JsonObject malha = JsonParser.parseString(Files.readString(arquivo)).getAsJsonObject();

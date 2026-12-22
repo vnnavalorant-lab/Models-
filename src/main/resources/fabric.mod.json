@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "itensdinamicos",
+  "version": "${version}",
+  "name": "Itens Dinamicos",
+  "description": "Adicione itens PNG e modelos do Blockbench sem recompilar o mod.",
+  "environment": "*",
+  "entrypoints": { "main": ["com.meumod.itensdinamicos.ItensDinamicos"] },
+  "mixins": ["itensdinamicos.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

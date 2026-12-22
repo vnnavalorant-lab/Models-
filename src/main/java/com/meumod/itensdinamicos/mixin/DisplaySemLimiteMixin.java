@@ -14,12 +14,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.lang.reflect.Type;
 
 /** Remove os limites da aba Display (translacao de -80 a 80, escala ate 4). */
-@Mixin(targets = "net.minecraft.client.renderer.block.model.ItemTransform$Deserializer", remap = false)
+@Mixin(targets = "net.minecraft.client.renderer.block.model.ItemTransform$Deserializer")
 public abstract class DisplaySemLimiteMixin {
     @Inject(method = "deserialize(Lcom/google/gson/JsonElement;Ljava/lang/reflect/Type;"
             + "Lcom/google/gson/JsonDeserializationContext;)"
             + "Lnet/minecraft/client/renderer/block/model/ItemTransform;",
-            at = @At("RETURN"), cancellable = true, remap = false)
+            at = @At("RETURN"), cancellable = true)
     private void itensdinamicos$semLimite(JsonElement json, Type tipo, JsonDeserializationContext contexto,
                                           CallbackInfoReturnable<ItemTransform> cir) {
         JsonObject o = json.getAsJsonObject();

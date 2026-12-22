@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "DisplaySemLimiteMixin",
+    "PacoteMixin",
     "RegistrarMalhaMixin"
   ],
   "injectors": { "defaultRequire": 1 }

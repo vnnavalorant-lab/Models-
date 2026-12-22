@@ -1,4 +1,4 @@
-# Itens Dinamicos (Forge 1.21.11)
+# Itens Dinamicos (Fabric 1.21.11)
 
 ## Compilar (sem instalar nada)
 1. Crie um repositorio no GitHub.
@@ -7,6 +7,7 @@
 4. Coloque o `.jar` de dentro na pasta `mods`.
 
 ## Usar
+Instale tambem o **Fabric API** (1.21.11) na pasta `mods`.
 1. Abra o jogo uma vez: surge a pasta `itens_dinamicos` dentro de `.minecraft`.
 2. Coloque nela arquivos `.png` (item 2D) ou `.bbmodel` (item 3D). Nomes sem espaco nem acento.
 3. No jogo, aperte **F3+T** para recarregar.
