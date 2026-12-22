@@ -7,10 +7,10 @@
 4. Coloque o `.jar` de dentro na pasta `mods`.
 
 ## Painel
-Aperte **I** (configuravel em Controles) para abrir o painel. Precisa de cheats/OP para pegar itens.
-
-No painel, clique com o botao direito em um item .bbmodel (ou mude o botao de baixo para AJUSTAR)
-para mover, girar ou redimensionar com o gizmo. "Salvar" grava em `itens_dinamicos/ajustes.json`.
+Aperte **I** (configuravel em Controles). A direita fica a lista de itens, a esquerda os valores e o botao
+"Pegar" (precisa de cheats/OP), e no meio a previa com o gizmo e o seu braco segurando o item (terceira
+pessoa, mao direita). "Salvar" grava em `itens_dinamicos/ajustes.json`; fechar sem salvar desfaz.
+Roda do mouse sobre um valor faz ajuste fino.
 
 ## Usar
 Instale tambem o **Fabric API** (1.21.11) na pasta `mods`.
