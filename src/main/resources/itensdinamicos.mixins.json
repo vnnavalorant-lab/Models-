@@ -1,0 +1,11 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.meumod.itensdinamicos.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "DisplaySemLimiteMixin",
+    "RegistrarMalhaMixin"
+  ],
+  "injectors": { "defaultRequire": 1 }
+}
